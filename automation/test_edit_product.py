@@ -1,92 +1,79 @@
+"""
+Pengujian Otomatis Selenium: AUT-06 (Ubah Data Produk / Edit Product)
+"""
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException
+from config import BASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD, get_driver, finish_test
 
-BASE_URL = "http://127.0.0.1:8000"
-
-EMAIL = "admin@cafepos.com"
-PASSWORD = "CafePos@123"
-
-driver = webdriver.Chrome()
-wait = WebDriverWait(driver, 10)
-
-try:
-    # 1. Login Admin
-    driver.get(BASE_URL + "/login")
-
-    wait.until(
-        EC.visibility_of_element_located((By.NAME, "email"))
-    ).send_keys(EMAIL)
-
-    driver.find_element(
-        By.NAME, "password"
-    ).send_keys(PASSWORD)
-
-    driver.find_element(
-        By.CSS_SELECTOR, "button[type='submit']"
-    ).click()
-
-    wait.until(EC.url_contains("/dashboard"))
-    print("Login Admin: PASS")
-
-    # 2. Buka daftar produk
-    driver.get(BASE_URL + "/admin/products")
-
-    edit_link = wait.until(
-        EC.element_to_be_clickable(
-            (By.CSS_SELECTOR, "a[href*='/admin/products/'][href*='/edit']")
-        )
-    )
-
-    edit_link.click()
-
-    # 3. Tunggu halaman edit tampil
-    wait.until(
-        EC.visibility_of_element_located((By.NAME, "name"))
-    )
-
-    # 4. Ubah data produk
+def run_test(headless=False):
+    driver = get_driver(headless=headless)
+    wait = WebDriverWait(driver, 10)
+    success = False
     nama_baru = "Produk Hasil Edit Selenium"
 
-    nama = driver.find_element(By.NAME, "name")
-    nama.clear()
-    nama.send_keys(nama_baru)
+    try:
+        # 1. Login Admin
+        driver.get(BASE_URL + "/login")
+        wait.until(EC.visibility_of_element_located((By.NAME, "email"))).send_keys(ADMIN_EMAIL)
+        driver.find_element(By.NAME, "password").send_keys(ADMIN_PASSWORD)
+        driver.find_element(By.CSS_SELECTOR, "button[type='submit']").click()
+        wait.until(EC.url_contains("/dashboard"))
 
-    harga = driver.find_element(By.NAME, "price")
-    harga.clear()
-    harga.send_keys("30000")
+        # 2. Buka daftar produk dan klik Edit pada produk pertama
+        print(f"[AUT-06] Membuka daftar produk dan memilih tombol Edit")
+        driver.get(BASE_URL + "/admin/products")
 
-    stok = driver.find_element(By.NAME, "stock")
-    stok.clear()
-    stok.send_keys("50")
-
-    # 5. Simpan perubahan
-    driver.find_element(
-        By.CSS_SELECTOR, "button[type='submit']"
-    ).click()
-
-    # 6. Verifikasi hasil
-    wait.until(EC.url_contains("/admin/products"))
-
-    wait.until(
-        EC.presence_of_element_located(
-            (By.XPATH, f"//*[contains(text(), '{nama_baru}')]")
+        edit_link = wait.until(
+            EC.element_to_be_clickable(
+                (By.CSS_SELECTOR, "a[href*='/admin/products/'][href*='/edit']")
+            )
         )
-    )
+        edit_link.click()
 
-    print("AUT-06: PASS - Produk berhasil diperbarui")
-    print("Nama baru:", nama_baru)
-    print("Harga baru: Rp30.000")
-    print("Stok baru: 50")
+        # 3. Tunggu form edit tampil lalu perbarui field
+        wait.until(EC.visibility_of_element_located((By.NAME, "name")))
 
-except Exception as e:
-    print("AUT-06: FAIL - Pengujian edit produk gagal")
-    print("Penyebab:", e)
-    print("URL:", driver.current_url)
+        nama_input = driver.find_element(By.NAME, "name")
+        nama_input.clear()
+        nama_input.send_keys(nama_baru)
 
-finally:
-    input("Tekan ENTER untuk menutup browser...")
-    driver.quit()
+        harga_input = driver.find_element(By.NAME, "price")
+        harga_input.clear()
+        harga_input.send_keys("32000")
+
+        stok_input = driver.find_element(By.NAME, "stock")
+        stok_input.clear()
+        stok_input.send_keys("50")
+
+        # 4. Simpan perubahan
+        driver.find_element(By.CSS_SELECTOR, "form button[type='submit']").click()
+
+        # 5. Verifikasi perubahan tampil pada daftar produk
+        wait.until(EC.url_contains("/admin/products"))
+        wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, f"//*[contains(text(), '{nama_baru}')]")
+            )
+        )
+
+        print(f"  -> AUT-06: PASS - Data produk berhasil diperbarui!")
+        print(f"     Nama Baru : {nama_baru}")
+        print(f"     Harga Baru: Rp 32.000")
+        print(f"     Stok Baru : 50")
+        success = True
+
+    except Exception as e:
+        print(f"  -> AUT-06: FAIL - Edit produk gagal: {e}")
+    finally:
+        finish_test(driver)
+
+    return success
+
+if __name__ == "__main__":
+    result = run_test()
+    sys.exit(0 if result else 1)

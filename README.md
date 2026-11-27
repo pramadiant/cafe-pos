@@ -79,6 +79,30 @@ Sistem ini telah dilengkapi dengan 12 fitur penyempurnaan sesuai spesifikasi pen
 
 ---
 
+## 🤖 Pengujian Otomatis (Selenium WebDriver Python)
+
+Selain pengujian manual 200 Test Cases, sistem ini telah dilengkapi **Suite Pengujian Otomatis (E2E Automated UI Testing)** berbasis **Selenium WebDriver** dan **Python**:
+
+### Daftar Skrip Otomasi (`automation/`):
+- `test_login.py` : Otomasi login admin dan penolakan password salah (AUT-01, AUT-02)
+- `test_role_access.py` : Otomasi hak akses kasir dan proteksi rute admin 403 (AUT-03, AUT-04)
+- `test_search_product.py` : Otomasi pencarian produk via nama, SKU, dan kata kunci kosong (AUT-07A/B/C)
+- `test_create_product.py` : Otomasi input penambahan produk baru ke katalog (AUT-05)
+- `test_edit_product.py` : Otomasi pengubahan data nama, harga, dan stok produk (AUT-06)
+- `test_delete_product.py` : Otomasi penghapusan menu produk dari sistem (AUT-08)
+
+### Cara Menjalankan Pengujian Otomatis:
+1. Pastikan server web sudah berjalan (`run.bat`).
+2. **Cara 1 (1-Click Praktis):** Double-click file **`run_automation.bat`** di folder utama.
+3. **Cara 2 (Via Terminal):**
+   ```bash
+   cd automation
+   python run_all.py
+   ```
+   *(Untuk menjalankan skrip tertentu secara mandiri: `python test_login.py`)*
+
+---
+
 ## 🎯 Panduan Skenario Presentasi / Demo Berdasarkan Dokumen QA
 
 Jika kamu ingin mendemokan fitur sistem di depan dosen / penguji sesuai file Excel Test Cases:

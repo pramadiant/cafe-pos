@@ -1,116 +1,84 @@
+"""
+Pengujian Otomatis Selenium: AUT-07A, AUT-07B, AUT-07C (Fitur Pencarian Produk)
+"""
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException
+from config import BASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD, get_driver, finish_test
 
-BASE_URL = "http://127.0.0.1:8000"
-EMAIL = "admin@cafepos.com"
-PASSWORD = "CafePos@123"
+def run_test(headless=False):
+    driver = get_driver(headless=headless)
+    wait = WebDriverWait(driver, 10)
+    results = {"AUT-07A": False, "AUT-07B": False, "AUT-07C": False}
 
-driver = webdriver.Chrome()
-wait = WebDriverWait(driver, 10)
+    try:
+        # 1. Login Admin
+        driver.get(BASE_URL + "/login")
+        wait.until(EC.visibility_of_element_located((By.NAME, "email"))).send_keys(ADMIN_EMAIL)
+        driver.find_element(By.NAME, "password").send_keys(ADMIN_PASSWORD)
+        driver.find_element(By.CSS_SELECTOR, "button[type='submit']").click()
+        wait.until(EC.url_contains("/dashboard"))
 
-try:
-    # 1. Login Admin
-    driver.get(BASE_URL + "/login")
+        # 2. AUT-07A: Pencarian berdasarkan nama produk ("Espresso")
+        print(f"[AUT-07A] Mencari produk dengan kata kunci: 'Espresso'")
+        driver.get(BASE_URL + "/admin/products")
+        search = wait.until(EC.visibility_of_element_located((By.NAME, "search")))
+        search.clear()
+        search.send_keys("Espresso")
+        driver.find_element(By.CSS_SELECTOR, "form button[type='submit']").click()
+        wait.until(EC.url_contains("search="))
 
-    wait.until(
-        EC.visibility_of_element_located((By.NAME, "email"))
-    ).send_keys(EMAIL)
+        tabel = wait.until(EC.visibility_of_element_located((By.XPATH, "//tbody")))
+        if "Espresso" in tabel.text:
+            print("  -> AUT-07A: PASS - Pencarian nama produk berhasil ditemukan")
+            results["AUT-07A"] = True
+        else:
+            print("  -> AUT-07A: FAIL - Produk 'Espresso' tidak ditemukan pada tabel")
 
-    driver.find_element(
-        By.NAME, "password"
-    ).send_keys(PASSWORD)
+        # 3. AUT-07B: Pencarian berdasarkan SKU ("CF-001")
+        print(f"[AUT-07B] Mencari produk dengan SKU: 'CF-001'")
+        driver.get(BASE_URL + "/admin/products")
+        search = wait.until(EC.visibility_of_element_located((By.NAME, "search")))
+        search.clear()
+        search.send_keys("CF-001")
+        driver.find_element(By.CSS_SELECTOR, "form button[type='submit']").click()
+        wait.until(EC.url_contains("search="))
 
-    driver.find_element(
-        By.CSS_SELECTOR, "button[type='submit']"
-    ).click()
+        tabel = wait.until(EC.visibility_of_element_located((By.XPATH, "//tbody")))
+        if "CF-001" in tabel.text:
+            print("  -> AUT-07B: PASS - Pencarian berdasarkan SKU berhasil")
+            results["AUT-07B"] = True
+        else:
+            print("  -> AUT-07B: FAIL - SKU 'CF-001' tidak ditemukan pada tabel")
 
-    wait.until(EC.url_contains("/dashboard"))
-    print("Login Admin: PASS")
+        # 4. AUT-07C: Pencarian kata kunci fiktif/tidak tersedia
+        print(f"[AUT-07C] Mencari kata kunci yang tidak ada: 'PRODUKTIDAKADA999'")
+        driver.get(BASE_URL + "/admin/products")
+        search = wait.until(EC.visibility_of_element_located((By.NAME, "search")))
+        search.clear()
+        search.send_keys("PRODUKTIDAKADA999")
+        driver.find_element(By.CSS_SELECTOR, "form button[type='submit']").click()
 
-    # 2. Pengujian pencarian berdasarkan nama produk
-    driver.get(BASE_URL + "/admin/products")
+        tabel_kosong = wait.until(EC.visibility_of_element_located((By.XPATH, "//tbody")))
+        empty_texts = ["Data produk tidak ditemukan", "Produk belum tersedia", "tidak ditemukan"]
+        if any(msg in tabel_kosong.text for msg in empty_texts):
+            print("  -> AUT-07C: PASS - Pencarian tanpa hasil ditangani dengan benar (tampil pesan kosong)")
+            results["AUT-07C"] = True
+        else:
+            print("  -> AUT-07C: FAIL - Tampilan pencarian kosong tidak terdeteksi")
 
-    search = wait.until(
-        EC.visibility_of_element_located((By.NAME, "search"))
-    )
+    except Exception as e:
+        print(f"  -> Terjadi error pada pengujian: {e}")
+    finally:
+        finish_test(driver)
 
-    search.send_keys("Americano")
+    return all(results.values())
 
-    driver.find_element(
-        By.CSS_SELECTOR, "button[type='submit']"
-    ).click()
-
-    wait.until(EC.url_contains("search="))
-
-    hasil_nama = wait.until(
-        EC.visibility_of_element_located(
-            (By.XPATH, "//tbody")
-        )
-    )
-
-    if "Americano" in hasil_nama.text:
-        print("AUT-07A: PASS - Pencarian nama produk berhasil")
-    else:
-        print("AUT-07A: FAIL - Produk Americano tidak ditemukan")
-
-    # 3. Pengujian pencarian berdasarkan SKU
-    driver.get(BASE_URL + "/admin/products")
-
-    search = wait.until(
-        EC.visibility_of_element_located((By.NAME, "search"))
-    )
-
-    search.send_keys("CF001")
-
-    driver.find_element(
-        By.CSS_SELECTOR, "button[type='submit']"
-    ).click()
-
-    wait.until(EC.url_contains("search="))
-
-    hasil_sku = wait.until(
-        EC.visibility_of_element_located(
-            (By.XPATH, "//tbody")
-        )
-    )
-
-    if "CF001" in hasil_sku.text:
-        print("AUT-07B: PASS - Pencarian SKU berhasil")
-    else:
-        print("AUT-07B: FAIL - SKU CF001 tidak ditemukan")
-
-    # 4. Pengujian kata kunci yang tidak tersedia
-    driver.get(BASE_URL + "/admin/products")
-
-    search = wait.until(
-        EC.visibility_of_element_located((By.NAME, "search"))
-    )
-
-    search.send_keys("PRODUKTIDAKADA999")
-
-    driver.find_element(
-        By.CSS_SELECTOR, "button[type='submit']"
-    ).click()
-
-    hasil_kosong = wait.until(
-        EC.visibility_of_element_located(
-            (By.XPATH, "//tbody")
-        )
-    )
-
-    if "Produk belum tersedia." in hasil_kosong.text:
-        print("AUT-07C: PASS - Pencarian tanpa hasil ditangani dengan benar")
-    else:
-        print("AUT-07C: FAIL - Hasil pencarian tidak sesuai")
-
-except Exception as e:
-    print("Pengujian pencarian mengalami kesalahan")
-    print("Penyebab:", e)
-    print("URL:", driver.current_url)
-
-finally:
-    input("Tekan ENTER untuk menutup browser...")
-    driver.quit()
+if __name__ == "__main__":
+    success = run_test()
+    sys.exit(0 if success else 1)

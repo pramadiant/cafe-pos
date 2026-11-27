@@ -1,90 +1,87 @@
+"""
+Pengujian Otomatis Selenium: AUT-05 (Tambah Produk Baru ke Katalog)
+"""
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from selenium import webdriver
+from datetime import datetime
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait, Select
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException
-from datetime import datetime
+from config import BASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD, get_driver, finish_test
 
-BASE_URL = "http://127.0.0.1:8000"
+def run_test(headless=False):
+    driver = get_driver(headless=headless)
+    wait = WebDriverWait(driver, 10)
+    success = False
 
-EMAIL = "admin@cafepos.com"
-PASSWORD = "CafePos@123"
+    # Generate SKU unik agar tidak bentrok jika pengujian dijalankan berulang
+    sku = "AUT-" + datetime.now().strftime("%y%m%d%H%M%S")
+    nama_produk = "Produk Selenium " + sku
 
-driver = webdriver.Chrome()
-wait = WebDriverWait(driver, 10)
+    try:
+        # 1. Login sebagai Admin
+        driver.get(BASE_URL + "/login")
+        wait.until(EC.visibility_of_element_located((By.NAME, "email"))).send_keys(ADMIN_EMAIL)
+        driver.find_element(By.NAME, "password").send_keys(ADMIN_PASSWORD)
+        login_btn = driver.find_element(By.CSS_SELECTOR, "button[type='submit']")
+        driver.execute_script("arguments[0].click();", login_btn)
+        wait.until(EC.url_contains("/dashboard"))
 
-# SKU unik agar tidak bentrok jika pengujian dijalankan ulang
-sku = "AUT" + datetime.now().strftime("%y%m%d%H%M%S")
-nama_produk = "Produk Selenium " + sku
+        # 2. Buka halaman tambah produk
+        print(f"[AUT-05] Membuka formulir tambah produk: {BASE_URL}/admin/products/create")
+        driver.get(BASE_URL + "/admin/products/create")
 
-try:
-    # Login sebagai Admin
-    driver.get(BASE_URL + "/login")
+        wait.until(EC.visibility_of_element_located((By.NAME, "sku"))).send_keys(sku)
+        driver.find_element(By.NAME, "name").send_keys(nama_produk)
 
-    wait.until(
-        EC.visibility_of_element_located((By.NAME, "email"))
-    ).send_keys(EMAIL)
+        # Pilih kategori pertama yang tersedia
+        kategori_select = Select(driver.find_element(By.NAME, "category_id"))
+        if len(kategori_select.options) > 1:
+            kategori_select.select_by_index(1)
+        else:
+            kategori_select.select_by_index(0)
 
-    driver.find_element(
-        By.NAME, "password"
-    ).send_keys(PASSWORD)
+        driver.find_element(By.NAME, "price").send_keys("25000")
+        driver.find_element(By.NAME, "stock").send_keys("20")
 
-    driver.find_element(
-        By.CSS_SELECTOR, "button[type='submit']"
-    ).click()
+        # Set status aktif jika elemen select tersedia
+        try:
+            status_select = Select(driver.find_element(By.NAME, "is_active"))
+            status_select.select_by_value("1")
+        except Exception:
+            pass
 
-    wait.until(EC.url_contains("/dashboard"))
-    print("Login Admin: PASS")
+        try:
+            driver.find_element(By.NAME, "description").send_keys("Produk hasil uji otomatis Selenium.")
+        except Exception:
+            pass
 
-    # Buka halaman tambah produk
-    driver.get(BASE_URL + "/admin/products/create")
+        # 3. Klik tombol simpan menggunakan JavaScript click agar tidak terhalang layout
+        submit_btn = driver.find_element(By.CSS_SELECTOR, "form button[type='submit']")
+        driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", submit_btn)
 
-    wait.until(
-        EC.visibility_of_element_located((By.NAME, "sku"))
-    )
-
-    # Isi form produk
-    driver.find_element(By.NAME, "sku").send_keys(sku)
-    driver.find_element(By.NAME, "name").send_keys(nama_produk)
-
-    # Pilih kategori pertama yang tersedia
-    kategori = Select(driver.find_element(By.NAME, "category_id"))
-    kategori.select_by_index(1)
-
-    driver.find_element(By.NAME, "price").send_keys("25000")
-    driver.find_element(By.NAME, "stock").send_keys("20")
-
-    status = Select(driver.find_element(By.NAME, "is_active"))
-    status.select_by_value("1")
-
-    driver.find_element(
-        By.NAME, "description"
-    ).send_keys("Produk untuk pengujian otomatis Selenium.")
-
-    # Simpan produk
-    driver.find_element(
-        By.CSS_SELECTOR, "button[type='submit']"
-    ).click()
-
-    # Verifikasi produk berhasil disimpan
-    wait.until(EC.url_contains("/admin/products"))
-
-    wait.until(
-        EC.presence_of_element_located(
-            (By.XPATH, f"//*[contains(text(), '{nama_produk}')]")
+        # 4. Verifikasi produk masuk ke daftar
+        wait.until(EC.url_contains("/admin/products"))
+        wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, f"//*[contains(text(), '{sku}') or contains(text(), '{nama_produk}')]")
+            )
         )
-    )
 
-    print("AUT-05: PASS - Produk berhasil ditambahkan")
-    print("SKU:", sku)
-    print("Nama:", nama_produk)
+        print(f"  -> AUT-05: PASS - Produk berhasil ditambahkan!")
+        print(f"     SKU : {sku}")
+        print(f"     Nama: {nama_produk}")
+        success = True
 
-except Exception as e:
-    print("AUT-05: FAIL - Pengujian tambah produk gagal")
-    print("Penyebab:", e)
-    print("URL:", driver.current_url)
+    except Exception as e:
+        print(f"  -> AUT-05: FAIL - Tambah produk gagal: {e}")
+    finally:
+        finish_test(driver)
 
-finally:
-    input("Tekan ENTER untuk menutup browser...")
-    driver.quit()
+    return success
+
+if __name__ == "__main__":
+    result = run_test()
+    sys.exit(0 if result else 1)

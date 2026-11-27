@@ -3,6 +3,8 @@
 .env
 .env.backup
 .env.production
+__pycache__/
+*.pyc
 .phpactor.json
 .phpunit.result.cache
 /.codex
